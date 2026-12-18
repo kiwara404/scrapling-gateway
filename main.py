@@ -1,7 +1,9 @@
 import os
 from urllib.parse import urlparse
 
-from fastapi import FastAPI, HTTPException, Query
+from urllib.parse import parse_qsl
+
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import Response
 from scrapling.fetchers import Fetcher
 
@@ -65,3 +67,17 @@ def probe(url: str = Query(...), token: str = Query(None)):
                      "dialihkan": _redirected(url, p), "panjang": len(html),
                      "ada_slug": urlparse(url).path.strip("/").split("/")[-1] in html}
     return out
+
+
+@app.post("/post")
+async def post(request: Request, url: str = Query(...), token: str = Query(None)):
+    """Teruskan POST form ke admin-ajax.php situs (dipakai untuk membuka server streaming)."""
+    u = _check(url, token)
+    if u.path != "/wp-admin/admin-ajax.php":
+        raise HTTPException(400, "path tidak diizinkan")
+    data = dict(parse_qsl((await request.body()).decode()))
+    origin = f"{u.scheme}://{u.netloc}"
+    page = Fetcher.post(url, data=data, impersonate="chrome", stealthy_headers=True, timeout=20,
+                        headers={"X-Requested-With": "XMLHttpRequest", "Referer": origin + "/", "Origin": origin})
+    body = getattr(page, "body", None) or (page.html_content or "").encode()
+    return Response(content=body, media_type="application/json", status_code=page.status)
