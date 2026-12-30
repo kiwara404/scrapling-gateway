@@ -9,7 +9,7 @@ from scrapling.fetchers import Fetcher
 
 app = FastAPI()
 TOKEN = os.getenv("GATEWAY_TOKEN")            # rahasia, wajib diisi di production
-ALLOWED = [h.strip() for h in os.getenv("ALLOWED_HOSTS", "otakudesu").split(",")]
+ALLOWED = [h.strip() for h in os.getenv("ALLOWED_HOSTS", "otakudesu.host,otakudesu.blog,otakudesu.cloud,otakudesu.show").split(",")]
 USE_STEALTH = os.getenv("USE_STEALTH") == "1"  # butuh `scrapling install` (browser)
 
 
@@ -17,7 +17,7 @@ def _check(url, token):
     if TOKEN and token != TOKEN:
         raise HTTPException(401, "token salah")
     u = urlparse(url)
-    if u.scheme not in ("http", "https") or not any(a in (u.hostname or "") for a in ALLOWED):
+    if u.scheme not in ("http", "https") or not any((u.hostname or "") == a or (u.hostname or "").endswith("." + a) for a in ALLOWED):
         raise HTTPException(400, "host tidak diizinkan")
     return u
 
